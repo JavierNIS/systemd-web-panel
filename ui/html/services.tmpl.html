@@ -1,0 +1,20 @@
+{{define "title"}}Services{{end}}
+
+{{define "main"}}
+<h2 class="services-header">Available Services</h2>
+
+{{/* data-filter-input aims id del <tbody> that we have to filter. */}}
+<div class="filter-bar">
+  <input type="text" data-filter-input="service-table-body-active" placeholder="Filter by name, state..." autocomplete="off">
+</div>
+
+{{template "serviceTable" .Active}}
+
+<div class="filter-bar">
+  <input type="text" data-filter-input="service-table-body-inactive" placeholder="Filter by name, state..." autocomplete="off">
+</div>
+{{template "serviceTable" .Inactive}}
+
+<script src="/static/js/filter.js" defer></script>
+<script src="/static/js/actions.js" defer></script>
+{{end}}

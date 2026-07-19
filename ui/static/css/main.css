@@ -1,0 +1,280 @@
+/* ==========================================================
+   Variables
+   ========================================================== */
+
+  /* Modo claro por defecto */
+  :root {
+    --bg: #f6f6f4;
+    --bg-elevated: #ffffff;
+    --text: #1e1e1c;
+    --text-secondary: #5c5c58;
+    --border: #dedcd6;
+
+    --accent: #2f8f4e;
+    --accent-hover: #26773f;
+    --accent-contrast: #ffffff;
+
+    --led-active: #2f8f4e;
+    --led-failed: #a2493f;
+    --led-inactive: #9a978f;
+  }
+
+  /* Modo oscuro: se activa solo si el sistema operativo lo pide,
+     sin JS ni toggle, para mantenerlo simple. */
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17181a;
+      --bg-elevated: #1f2023;
+      --text: #e8e7e3;
+      --text-secondary: #a3a29c;
+      --border: #323336;
+
+      --accent: #3fae68;
+      --accent-hover: #52c17c;
+      --accent-contrast: #0e0f10;
+
+      --led-active: #3fae68;
+      --led-failed: #b96257;
+      --led-inactive: #6d6d6a;
+    }
+  }
+
+/* ==========================================================
+   General styles
+   ========================================================== */
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+
+  a {
+    color: var(--accent);
+  }
+
+/* ==========================================================
+   Header
+   ========================================================== */
+
+  /*Now headers have to center and will use flex always*/
+  header {
+    display: flex;
+    justify-content: center;
+    padding: 16px 0;
+  }
+
+  .server-bolsillo-title {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    padding: 10px 18px;
+    border-radius: 8px;
+  }
+
+  .server-bolsillo-title a {
+    color: var(--text);
+    text-decoration: none;
+    font-weight: 600;
+  }
+
+  .services-header  {
+    padding: 20px;
+    font-size: 18px;
+    color: var(--text-secondary);
+  }
+
+  #services-msg {
+    color: var(--led-failed);
+    font-size: 16px;
+    padding: 5px;
+  }
+
+/* ==========================================================
+   Navigation
+   ========================================================== */
+
+/* ==========================================================
+   Main content
+   ========================================================== */
+
+/* ==========================================================
+   Services
+   ========================================================== */
+
+  .filter-bar {
+    padding: 0 20px 12px;
+  }
+
+  .filter-bar input {
+    width: 100%;
+    max-width: 320px;
+    padding: 8px 12px;
+    background: var(--bg-elevated);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 14px;
+  }
+
+  .filter-bar input:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .service-table-wrapper {
+    max-height: 65vh;
+    overflow-y: auto;
+    margin: 0 20px 20px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg-elevated);
+  }
+
+  .service-table-wrapper table {
+    width: 100%;
+    border-collapse: collapse;
+    /* fixed layout: columns respect the widths below instead of growing
+       to fit content - needed so Name/Description stop eating the space
+       the Actions column needs for its buttons. */
+    table-layout: fixed;
+  }
+
+  .col-name        { width: 18%; }
+  .col-load        { width: 9%;  }
+  .col-active      { width: 12%; }
+  .col-sub         { width: 9%;  }
+  .col-description { width: 32%; }
+  .col-actions     { width: 20%; white-space: nowrap; }
+
+  .service-table-wrapper td,
+  .service-table-wrapper th {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Description is the one column allowed to wrap instead of truncating -
+     everything else is short enough that ellipsis reads fine. */
+  .service-table-wrapper td.col-description {
+    white-space: normal;
+  }
+
+  .action-result-row td {
+    padding: 6px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .action-result {
+    font-size: 13px;
+  }
+
+  .action-success { color: var(--led-active); }
+  .action-error   { color: var(--led-failed); }
+
+  .service-table-wrapper th,
+  .service-table-wrapper td {
+    padding: 10px 14px;
+    text-align: left;
+    font-size: 14px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+  }
+
+  .service-table-wrapper thead th {
+    position: sticky;
+    top: 0;
+    background: var(--bg-elevated);
+    color: var(--text-secondary);
+    font-weight: 600;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .service-table-wrapper tbody tr:hover {
+    background: var(--bg);
+  }
+
+  /* Puntito de estado tipo LED, reusado por servicios y contenedores */
+  .led {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+
+  .led-active   { background: var(--led-active); }
+  .led-failed   { background: var(--led-failed); }
+  .led-inactive { background: var(--led-inactive); }
+
+/* ==========================================================
+   Storage
+   ========================================================== */
+
+/* ==========================================================
+   Containers
+   ========================================================== */
+
+/* ==========================================================
+   Logs
+   ========================================================== */
+
+/* ==========================================================
+   Buttons
+   ========================================================== */
+
+  /* Lista para cuando hagan falta acciones (start/stop/restart...) */
+  .btn {
+    display: inline-block;
+    padding: 8px 16px;
+    background: var(--accent);
+    color: var(--accent-contrast);
+    border: none;
+    border-radius: 6px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+
+  .btn:hover {
+    background: var(--accent-hover);
+  }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  .btn-ghost:hover {
+    background: var(--bg-elevated);
+  }
+
+/* ==========================================================
+   Error page
+   ========================================================== */
+
+  .error-box {
+    max-width: 480px;
+    margin: 60px auto;
+    padding: 24px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    text-align: center;
+  }
+
+  .error-box p {
+    color: var(--text-secondary);
+  }
+
+/* ==========================================================
+   Footer
+   ========================================================== */
+
+  footer {
+    text-align: center;
+    padding: 20px;
+    color: var(--text-secondary);
+    font-size: 13px;
+  }

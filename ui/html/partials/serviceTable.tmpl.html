@@ -1,0 +1,44 @@
+{{define "serviceTable"}}
+
+<div class="service-table-wrapper">
+<table>
+
+<thead>
+<tr>
+    <th class="col-name">Name</th>
+    <th class="col-load">Load</th>
+    <th class="col-active">Active</th>
+    <th class="col-sub">Sub</th>
+    <th class="col-description">Description</th>
+    <th class="col-actions">Actions</th>
+</tr>
+</thead>
+
+{{/* .BodyID makes this id unique per call, since this partial is rendered
+     twice on the same page (Active + Inactive) - see ServiceTableView. */}}
+<tbody id="{{.BodyID}}">
+{{range .Services}}
+<tr>
+    <td class="col-name">{{.Name}}</td>
+    <td class="col-load">{{.Load}}</td>
+    <td class="col-active">{{template "led" .Led}} {{.Active}}</td>
+    <td class="col-sub">{{.Sub}}</td>
+    <td class="col-description">{{.Desc}}</td>
+    <td class="col-actions">
+    {{/* Stop only makes sense for a running service; Start only for one
+         that's already stopped/failed. Reload applies either way. */}}
+    {{if eq .Led "active"}}
+        <button type="button" class="btn btn-ghost" data-service-action="stop" data-service-name="{{.Name}}">Stop</button>
+    {{else}}
+        <button type="button" class="btn" data-service-action="start" data-service-name="{{.Name}}">Start</button>
+    {{end}}
+        <button type="button" class="btn btn-ghost" data-service-action="reload" data-service-name="{{.Name}}">Reload</button>
+    </td>
+</tr>
+{{end}}
+</tbody>
+
+</table>
+</div>
+
+{{end}}

@@ -1,0 +1,29 @@
+{{define "containerTable"}}
+
+<div class="service-table-wrapper">
+<table>
+
+<thead>
+<tr>
+    <th>Name</th>
+    <th>Image</th>
+    <th>Status</th>
+    <th>Ports</th>
+</tr>
+</thead>
+
+<tbody id="container-table-body">
+{{range .}}
+<tr>
+    <td>{{.Name}}</td>
+    <td>{{.Image}}</td>
+    <td>{{template "led" .Led}} {{.Status}}</td>
+    <td>{{.Ports}}</td>
+</tr>
+{{end}}
+</tbody>
+
+</table>
+</div>
+
+{{end}}

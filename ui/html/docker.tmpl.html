@@ -1,0 +1,13 @@
+{{define "title"}}Docker containers{{end}}
+
+{{define "main"}}
+<h2 class="services-header">Docker containers</h2>
+
+<div class="filter-bar">
+  <input type="text" data-filter-input="container-table-body" placeholder="Filtrar por nombre, imagen, estado..." autocomplete="off">
+</div>
+
+{{template "containerTable" .Containers}}
+
+<script src="/static/js/filter.js" defer></script>
+{{end}}
