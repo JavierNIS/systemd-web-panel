@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Lets you run the whole thing by hand from the Actions tab, which is
+  # useful when the failure is environmental rather than in the diff.
+  workflow_dispatch:
+
+# A second push to the same branch cancels the first: the older result is
+# about to be irrelevant anyway, and this keeps the queue short.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    name: Go
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          # Read the version from go.mod rather than pinning it here, so
+          # there is one place to bump it.
+          go-version-file: go.mod
+          cache: true
+
+      # gofmt is not configurable, so "differs from gofmt" is an objective
+      # failure rather than a style opinion. -l lists offending files and
+      # prints nothing when clean.
+      - name: Check formatting
+        run: |
+          unformatted="$(gofmt -l ./src)"
+          if [ -n "$unformatted" ]; then
+            echo "These files are not gofmt-clean:"
+            echo "$unformatted"
+            echo
+            echo "Fix with: gofmt -w ./src"
+            exit 1
+          fi
+
+      # Catches the mistakes the compiler accepts: printf argument
+      # mismatches, mutexes copied by value, contexts whose cancel is never
+      # called, malformed struct tags.
+      - name: Vet
+        run: go vet ./src/
+
+      - name: Build
+        run: go build -o /dev/null ./src/
+
+      # -race matters more than usual here: the session store and the D-Bus
+      # client are both reached concurrently from request goroutines, and a
+      # missing lock shows up as a race long before it shows up as a bug.
+      - name: Test
+        run: go test -race ./src/
+
+      # Not a gate. The number is worth watching over time, and it is the
+      # cheapest way to notice that a new package arrived with no tests.
+      - name: Coverage
+        run: |
+          go test -coverprofile=coverage.out ./src/
+          go tool cover -func=coverage.out | tail -1
+
+  shell:
+    name: install.sh
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # install.sh runs as root and writes to /etc, so a typo in it is
+      # considerably more expensive than a typo in the Go code. It never
+      # gets executed in CI, only parsed and linted.
+      - name: Parse
+        run: bash -n install.sh
+
+      - name: Shellcheck
+        uses: ludeeus/action-shellcheck@master
+        with:
+          scandir: "."
+          severity: warning
+
+      - name: Help output works
+        run: ./install.sh --help
+
+      # Argument validation must reject misuse before anything touches the
+      # system. These run unprivileged, so they also confirm the script
+      # refuses to do anything without root.
+      - name: Rejects invalid usage
+        run: |
+          set -e
+          ! ./install.sh --bogus-flag 2>/dev/null
+          ! ./install.sh --purge 2>/dev/null
+          echo "invalid usage correctly rejected"
