@@ -1,25 +1,21 @@
 package main
 
-type systemdService struct {
-    Unit        string `json:"unit"`
-    Load        string `json:"load"`
-    Active      string `json:"active"`
-    Sub         string `json:"sub"`
-    Description string `json:"description"`
-}
+// systemdService, which mapped `systemctl list-units --output=json`, is gone:
+// unit state now arrives as a typed dbus.UnitStatus, so there is no JSON to
+// unmarshal. See listServices in systemd.go.
 
-type Service struct{
-	Name 		string
-	Load 		string
-	Active 	string
-	Sub 		string
-	Desc 		string
+type Service struct {
+	Name   string
+	Load   string
+	Active string
+	Sub    string
+	Desc   string
 	// Led: "active" | "failed" | "inactive". Normalized state used to paint
 	// the same colored dot that Docker containers use.
-	Led			string
+	Led string
 }
 
-type ServicesPage struct{
+type ServicesPage struct {
 	Active   ServiceTableView
 	Inactive ServiceTableView
 }
@@ -38,6 +34,14 @@ type ServiceTableView struct {
 // ErrorPage is the data for the shared error page (see ui/html/error.tmpl.html).
 type ErrorPage struct {
 	Message string
+}
+
+// LoginPage is the data for the login form. Error is shown above the form
+// after a rejected attempt; it is deliberately vague ("invalid credentials"
+// rather than "no such user" / "wrong password") so a failed login leaks
+// nothing about what was wrong.
+type LoginPage struct {
+	Error string
 }
 
 // ActionResult is the data for the small inline fragment returned by the
@@ -65,7 +69,7 @@ type Container struct {
 	Status string
 	Ports  string
 	// Led: same vocabulary as Service.Led ("active" | "failed" | "inactive")
-	Led    string
+	Led string
 }
 
 type ContainersPage struct {

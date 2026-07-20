@@ -22,22 +22,29 @@ func newTemplateCache() (map[string]*template.Template, error) {
 		"home": {
 			"./ui/html/base.tmpl.html",
 			"./ui/html/home.tmpl.html",
+			"./ui/html/partials/nav.tmpl.html",
 		},
 		"services": {
 			"./ui/html/base.tmpl.html",
 			"./ui/html/services.tmpl.html",
 			"./ui/html/partials/led.tmpl.html",
 			"./ui/html/partials/serviceTable.tmpl.html",
+			"./ui/html/partials/nav.tmpl.html",
 		},
 		"docker": {
 			"./ui/html/base.tmpl.html",
 			"./ui/html/docker.tmpl.html",
 			"./ui/html/partials/led.tmpl.html",
 			"./ui/html/partials/containerTable.tmpl.html",
+			"./ui/html/partials/nav.tmpl.html",
 		},
 		"error": {
 			"./ui/html/base.tmpl.html",
 			"./ui/html/error.tmpl.html",
+		},
+		"login": {
+			"./ui/html/base.tmpl.html",
+			"./ui/html/login.tmpl.html",
 		},
 		"actionResult": {
 			"./ui/html/partials/actionResult.tmpl.html",

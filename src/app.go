@@ -7,14 +7,20 @@ import (
 	"net/http"
 )
 
-/* 
- application holds anything handlers need to share, right now just the
- template cache. Handlers become methods on *application instead of
- package-level functions so they all have access to it without a global
- variable.
+/*
+application holds anything handlers need to share. Handlers become methods
+on *application instead of package-level functions so they all have access
+to it without a global variable.
 */
 type application struct {
 	templates map[string]*template.Template
+	// systemd is a long-lived D-Bus client rather than something built per
+	// request: it owns a connection to the system bus and reopens it if the
+	// bus goes away. See systemd.go.
+	systemd  *systemdClient
+	config   *config
+	sessions *sessionStore
+	throttle *loginThrottle
 }
 
 /*
@@ -32,10 +38,10 @@ to be repeated in every handler.
 @param data any: data passed to the template that will be rendered as HTML content
 */
 func (app *application) render(
-	w http.ResponseWriter, 
-	status int, 
-	page string, 
-	block string, 
+	w http.ResponseWriter,
+	status int,
+	page string,
+	block string,
 	data any) {
 	ts, ok := app.templates[page]
 	if !ok {

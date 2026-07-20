@@ -1,0 +1,17 @@
+{{/*
+  Overrides the empty "nav" block declared in base.tmpl.html. Only the pages
+  that include this partial get a logout control, which is how the login
+  page avoids rendering one - it simply never defines the block, so base's
+  empty default stands.
+
+  Logout is a POST, not a link: it changes server state (the session is
+  revoked), and CrossOriginProtection only guards non-safe methods. A GET
+  logout would also be triggerable by any <img> tag pointing at it.
+*/}}
+{{define "nav"}}
+<nav class="panel-nav">
+  <form action="/logout/" method="POST">
+    <button type="submit" class="logout-button">Log out</button>
+  </form>
+</nav>
+{{end}}

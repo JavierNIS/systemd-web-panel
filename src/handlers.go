@@ -21,7 +21,7 @@ func (app *application) home(w http.ResponseWriter, r *http.Request) {
 }
 
 func (app *application) listServices(w http.ResponseWriter, r *http.Request) {
-	active, inactive, err := updateListServices()
+	active, inactive, err := app.systemd.listServices(r.Context())
 	if err != nil {
 		app.serverError(w, err)
 		return
@@ -66,11 +66,14 @@ action is always one of "stop"/"start"/"reload" here because it's the
 literal string baked into the three wrapper methods above, never something
 read from the request - so there's no need to allowlist it. The unit name
 still comes from the URL though, so that one *is* validated, inside
-runSystemctl.
+runUnitAction.
+
+The request context is passed through so that a client disconnecting
+cancels the D-Bus call instead of leaving it to run to completion.
 */
 func (app *application) serviceAction(w http.ResponseWriter, r *http.Request, action string) {
-	name := r.PathValue("nae")
-	result := runSystemctl(action, name)
+	name := r.PathValue("name")
+	result := app.systemd.runUnitAction(r.Context(), action, name)
 
 	status := http.StatusOK
 	if !result.Success {
