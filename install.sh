@@ -367,7 +367,7 @@ install -m 0755 "${REPO_ROOT}/pswp" "${INSTALL_DIR}/pswp"
 # The templates are read at startup with paths relative to WorkingDirectory,
 # so ui/ has to sit next to the binary.
 rm -rf "${INSTALL_DIR}/ui"
-cp -r "${REPO_ROOT}/ui" "${INSTALL_DIR}/ui"
+cp -R "${REPO_ROOT}/ui" "${INSTALL_DIR}/ui"
 chown -R root:root "$INSTALL_DIR"
 info "binary and ui/ installed (owned by root, read-only to the service)"
 
