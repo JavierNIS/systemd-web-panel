@@ -1,0 +1,8 @@
+# Binary that install.sh builds in the root of the repository
+/pswp
+
+# Local settings, which hold the password hash
+/config.json
+.env
+
+coverage.out
