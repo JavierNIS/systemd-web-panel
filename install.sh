@@ -397,6 +397,10 @@ if [[ -f "$CONFIG_FILE" && $RESET_PASSWORD -eq 0 ]]; then
 		printf '  warning: --listen %s ignored, the config says %s. Edit %s to change it.\n' \
 			"$requested_addr" "$LISTEN_ADDR" "$CONFIG_FILE" >&2
 	fi
+	if [[ $WITH_DOCKER -eq 1 && "$(config_value docker_enabled)" != "true" ]]; then
+		printf '  warning: set "docker_enabled": true in %s to see the Docker page.\n' \
+			"$CONFIG_FILE" >&2
+	fi
 else
 	LISTEN_ADDR="${LISTEN_ADDR:-$DEFAULT_LISTEN_ADDR}"
 
@@ -551,11 +555,6 @@ RemoveIPC=yes
 SystemCallFilter=@system-service
 SystemCallErrorNumber=EPERM
 SystemCallArchitectures=native
-$(if [[ $WITH_DOCKER -eq 1 ]]; then
-	echo "# Connecting to a unix socket needs write access to it, which"
-	echo "# ProtectSystem=strict would otherwise deny."
-	echo "ReadWritePaths=/run/docker.sock"
-fi)
 
 [Install]
 WantedBy=multi-user.target

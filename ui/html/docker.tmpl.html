@@ -3,6 +3,9 @@
 {{define "main"}}
 <h2 class="services-header">Docker containers</h2>
 
+{{if not .Enabled}}
+<p class="page-note">Docker support is off. To turn it on, run install.sh with --with-docker and set "docker_enabled" to true in the config file.</p>
+{{else}}
 <div class="filter-bar">
   <input type="text" data-filter-input="container-table-body" placeholder="Filtrar por nombre, imagen, estado..." autocomplete="off">
 </div>
@@ -10,4 +13,5 @@
 {{template "containerTable" .Containers}}
 
 <script src="/static/js/filter.js" defer></script>
+{{end}}
 {{end}}

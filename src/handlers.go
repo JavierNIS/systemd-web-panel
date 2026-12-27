@@ -35,13 +35,18 @@ func (app *application) listServices(w http.ResponseWriter, r *http.Request) {
 }
 
 func (app *application) listContainers(w http.ResponseWriter, r *http.Request) {
+	if !app.config.DockerEnabled {
+		app.render(w, http.StatusOK, "docker", "base", ContainersPage{})
+		return
+	}
+
 	containers, err := updateListContainers()
 	if err != nil {
 		app.serverError(w, err)
 		return
 	}
 
-	data := ContainersPage{Containers: containers}
+	data := ContainersPage{Enabled: true, Containers: containers}
 	app.render(w, http.StatusOK, "docker", "base", data)
 }
 

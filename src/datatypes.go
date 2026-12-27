@@ -72,6 +72,10 @@ type Container struct {
 	Led string
 }
 
+// ContainersPage is the data for the containers page. Enabled mirrors the
+// docker_enabled setting: when it is false the page explains how to turn
+// Docker on instead of showing a table.
 type ContainersPage struct {
+	Enabled    bool
 	Containers []Container
 }

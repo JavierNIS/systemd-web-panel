@@ -16,6 +16,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -328,6 +330,90 @@ func TestCrossSiteGetIsAllowed(t *testing.T) {
 
 	if resp.StatusCode != http.StatusOK {
 		t.Errorf("cross-site GET /login = %d, want 200", resp.StatusCode)
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* Containers page                                                      */
+/* ------------------------------------------------------------------ */
+
+// getContainersPage logs in to app and returns the containers page.
+func getContainersPage(t *testing.T, app *application) (int, string) {
+	t.Helper()
+
+	server := httptest.NewServer(app.routes())
+	t.Cleanup(server.Close)
+	client := server.Client()
+	client.CheckRedirect = func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
+
+	req, _ := http.NewRequest(http.MethodGet, server.URL+"/list/containers/", nil)
+	req.AddCookie(login(t, server, client, testPassword))
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("GET /list/containers/: %v", err)
+	}
+	defer resp.Body.Close()
+	return resp.StatusCode, readBody(t, resp)
+}
+
+// fakeDocker puts a docker executable that runs script first in PATH, so the
+// tests do not depend on Docker being installed or running.
+func fakeDocker(t *testing.T, script string) {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "docker"), []byte("#!/bin/sh\n"+script), 0o755); err != nil {
+		t.Fatalf("writing fake docker: %v", err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+// With docker_enabled off the page has to say so and must not run docker,
+// which would fail for a service user outside the docker group.
+func TestContainersPageWhenDockerIsOff(t *testing.T) {
+	marker := filepath.Join(t.TempDir(), "docker-was-run")
+	fakeDocker(t, "touch '"+marker+"'\n")
+
+	status, body := getContainersPage(t, newTestApp(t, testPassword))
+
+	if status != http.StatusOK {
+		t.Errorf("status = %d, want 200", status)
+	}
+	if !strings.Contains(body, "Docker support is off") {
+		t.Error("page does not say that Docker support is off")
+	}
+	if _, err := os.Stat(marker); err == nil {
+		t.Error("docker was run even though docker_enabled is false")
+	}
+}
+
+func TestContainersPageListsContainers(t *testing.T) {
+	fakeDocker(t, `echo '{"Names":"web","Image":"nginx:1","Status":"Up 3 hours","Ports":"80/tcp","State":"running"}'
+echo '{"Names":"job","Image":"busybox","Status":"Exited (137) 2 minutes ago","Ports":"","State":"exited"}'
+`)
+	app := newTestApp(t, testPassword)
+	app.config.DockerEnabled = true
+
+	status, body := getContainersPage(t, app)
+
+	if status != http.StatusOK {
+		t.Errorf("status = %d, want 200", status)
+	}
+	for _, want := range []string{"nginx:1", "led-active", "busybox", "led-failed"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("page does not contain %q", want)
+		}
+	}
+}
+
+func TestContainersPageWhenDockerFails(t *testing.T) {
+	fakeDocker(t, "exit 1\n")
+	app := newTestApp(t, testPassword)
+	app.config.DockerEnabled = true
+
+	if status, _ := getContainersPage(t, app); status != http.StatusInternalServerError {
+		t.Errorf("status = %d, want 500", status)
 	}
 }
 

@@ -84,6 +84,11 @@
     color: var(--text-secondary);
   }
 
+  .page-note {
+    padding: 0 20px;
+    color: var(--text-secondary);
+  }
+
   #services-msg {
     color: var(--led-failed);
     font-size: 16px;
