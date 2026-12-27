@@ -185,6 +185,42 @@ func TestLoginFailureMessageIsVague(t *testing.T) {
 	}
 }
 
+/*
+Overlapping attempts must be refused without checking the password, even a
+correct one. Otherwise parallel requests would share a single throttle delay
+and the limit on guesses would not hold.
+*/
+func TestOverlappingLoginIsRefused(t *testing.T) {
+	app := newTestApp(t, testPassword)
+	server := httptest.NewServer(app.routes())
+	t.Cleanup(server.Close)
+
+	const key = "127.0.0.1"
+	if !app.throttle.begin(key) {
+		t.Fatal("could not claim the login slot")
+	}
+
+	resp, err := server.Client().PostForm(server.URL+"/login", url.Values{"password": {testPassword}})
+	if err != nil {
+		t.Fatalf("POST /login: %v", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusTooManyRequests {
+		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusTooManyRequests)
+	}
+	if len(resp.Cookies()) != 0 {
+		t.Error("a refused attempt set a cookie")
+	}
+
+	app.throttle.end(key)
+	client := server.Client()
+	client.CheckRedirect = func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
+	login(t, server, client, testPassword)
+}
+
 func TestSuccessfulLoginGrantsAccess(t *testing.T) {
 	server, client := newTestServer(t)
 	cookie := login(t, server, client, testPassword)

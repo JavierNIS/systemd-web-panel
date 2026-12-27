@@ -236,19 +236,27 @@ loginThrottle slows down repeated failed logins from the same address.
 It delays rather than locks out, on purpose. A hard lockout on a
 single-account panel is a denial-of-service primitive: anyone able to reach
 the login form could keep the real admin out indefinitely by failing on
-purpose. A growing delay makes online brute force impractical while leaving
-a legitimate admin able to get in, just slowly.
+purpose. A growing delay limits how fast passwords can be guessed while
+leaving a legitimate admin able to get in, just slowly.
+
+The delay only works if attempts cannot overlap, because a hundred parallel
+requests would all wait the same few seconds and then all be checked. So each
+address gets one attempt at a time and the rest are refused while it is being
+answered. Past the grace allowance and the first doublings, that leaves one
+guess every throttleMaxDelay per address.
 
 Caveat worth knowing: the key is the transport-level peer address. Behind a
 reverse proxy that is the proxy, so every client collapses into one bucket.
 The alternative - trusting X-Forwarded-For - is worse, since an attacker
 sets that header freely and would evade throttling entirely. If this ever
 needs to be per-client behind a proxy, it has to come with an explicit list
-of trusted proxy addresses.
+of trusted proxy addresses. Until then, someone hammering the login form
+through the same proxy can also get in the way of the admin.
 */
 type loginThrottle struct {
 	mu       sync.Mutex
 	failures map[string]*throttleEntry
+	inFlight map[string]bool
 }
 
 type throttleEntry struct {
@@ -257,7 +265,30 @@ type throttleEntry struct {
 }
 
 func newLoginThrottle() *loginThrottle {
-	return &loginThrottle{failures: make(map[string]*throttleEntry)}
+	return &loginThrottle{
+		failures: make(map[string]*throttleEntry),
+		inFlight: make(map[string]bool),
+	}
+}
+
+// begin claims the only login slot of key. It reports false while another
+// attempt from the same address holds it. A successful begin must be paired
+// with a call to end.
+func (t *loginThrottle) begin(key string) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	if t.inFlight[key] {
+		return false
+	}
+	t.inFlight[key] = true
+	return true
+}
+
+func (t *loginThrottle) end(key string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	delete(t.inFlight, key)
 }
 
 // delayFor reports how long a login attempt from key should be held before
@@ -363,6 +394,14 @@ func (app *application) login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	key := clientKey(r)
+	if !app.throttle.begin(key) {
+		app.render(w, http.StatusTooManyRequests, "login", "base", LoginPage{
+			Error: "Another login attempt is in progress. Try again in a few seconds.",
+		})
+		return
+	}
+	defer app.throttle.end(key)
+
 	if delay := app.throttle.delayFor(key); delay > 0 {
 		time.Sleep(delay)
 	}

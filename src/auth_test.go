@@ -268,6 +268,27 @@ func TestThrottleResetsOnSuccess(t *testing.T) {
 	}
 }
 
+// Only one attempt per address may be in progress, and finishing it frees the
+// slot for the next one.
+func TestThrottleAllowsOneAttemptAtATime(t *testing.T) {
+	throttle := newLoginThrottle()
+
+	if !throttle.begin("10.0.0.6") {
+		t.Fatal("the first attempt was refused")
+	}
+	if throttle.begin("10.0.0.6") {
+		t.Error("a second attempt was accepted while the first was in progress")
+	}
+	if !throttle.begin("10.0.0.7") {
+		t.Error("an unrelated address was refused")
+	}
+
+	throttle.end("10.0.0.6")
+	if !throttle.begin("10.0.0.6") {
+		t.Error("the slot was not freed after the attempt ended")
+	}
+}
+
 // Failures must be tracked per address, so one noisy client cannot slow
 // down an admin logging in from somewhere else.
 func TestThrottleIsPerKey(t *testing.T) {
