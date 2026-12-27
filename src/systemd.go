@@ -10,10 +10,9 @@ Talking to the bus directly removes the middleman, and with it a whole class of 
 Parsing human-readable output, guessing at exit codes, and worrying about
 a unit name being read as a flag (see the note on isValidUnitName).
 
-It also gives us a real answer instead of a guess: StartUnit and friends
-only enqueue a job, and the channel passed to them reports how that job
-actually finished ("done", "failed", "timeout"...). systemctl returning 0
-only ever meant "the job was accepted".
+It also gives a typed answer instead of an exit code and a line of text:
+StartUnit and friends enqueue a job, and the channel passed to them reports
+how that job finished ("done", "failed", "timeout"...).
 */
 
 import (
