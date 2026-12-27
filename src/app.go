@@ -28,9 +28,6 @@ render looks up the cached template set "page" and executes the named
 "block" inside it: "base" for a full page (base.tmpl.html wraps title+main),
 or a fragment's own define name (e.g. "actionResult") for a standalone
 snippet with no base around it.
-
-This replaces the ParseFiles + ExecuteTemplate + error-check block that used
-to be repeated in every handler.
 @param w  http.ResponseWriter: standard response writer to send HTTP response data
 @param status int: HTTP status code (200 OK, 404 Not Found)
 @param page string: key used to fetch cached template from map

@@ -66,8 +66,8 @@ func (c *config) sessionTTL() time.Duration {
 loadConfig reads and validates the config file. A missing or malformed file
 is fatal rather than something to paper over with defaults: without a
 password hash there is no way to authenticate, and starting an unprotected
-service-control panel because its config was unreadable is precisely the
-failure this whole change exists to prevent.
+service-control panel because its config was unreadable is the worst way to
+fail.
 */
 func loadConfig(path string) (*config, error) {
 	data, err := os.ReadFile(path)

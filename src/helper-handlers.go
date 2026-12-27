@@ -34,11 +34,9 @@ func classifyContainerState(state string, status string) string {
 	}
 }
 
-/*
-	 classifyServiceState reduces de state "Active" of systemd (active, failed,
-		 inactive, activating, deactivating, reloading...) to 3 states which paint
-		 the LED: "active" | "failed" | "inactive".
-*/
+// classifyServiceState reduces the "Active" state of systemd (active, failed,
+// inactive, activating, deactivating, reloading...) to the 3 states that paint
+// the LED: "active" | "failed" | "inactive".
 func classifyServiceState(active string) string {
 	switch active {
 	case "active":
@@ -51,13 +49,12 @@ func classifyServiceState(active string) string {
 }
 
 func updateListContainers() ([]Container, error) {
-	// Same usage as updateListServices: fail here, with a clear message,
-	// specially useful usually is not installed by default.
+	// Fail here with a clear message: Docker is often not installed.
 	path, err := exec.LookPath("docker")
 	if err != nil {
 		return nil, err
 	}
-	// -a: include stopped services
+	// -a: include stopped containers
 	cmd := exec.Command(path, "ps", "-a", "--format", "{{json .}}")
 	out, err := cmd.Output()
 	if err != nil {

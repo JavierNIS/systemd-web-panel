@@ -92,15 +92,14 @@ func (s *systemdClient) Close() {
 }
 
 /*
-isValidUnitName keeps the shape check that existed when this code shelled
-out to systemctl, though the original reason is gone: a unit name is now a
-typed string argument in a D-Bus method call, never a word in an argv, so
-a name like "--now" cannot be reinterpreted as a flag.
+isValidUnitName checks the shape of a unit name before it reaches the bus.
+It is not there to prevent injection: the name is a typed string argument in
+a D-Bus method call, never a word in an argv, so a name like "--now" cannot
+be read as a flag.
 
-It stays because it is still a cheap way to reject nonsense before it
-reaches the bus, and because it keeps the panel scoped to .service units -
-the UI has no vocabulary for timers, sockets or mounts, so accepting them
-here would only produce confusing results.
+It is a cheap way to reject nonsense, and it keeps the panel scoped to
+.service units. The UI has no vocabulary for timers, sockets or mounts, so
+accepting them here would only produce confusing results.
 */
 func isValidUnitName(name string) bool {
 	return unitNameRe.MatchString(name)
@@ -114,10 +113,9 @@ var actionPastTense = map[string]string{
 
 /*
 runUnitAction enqueues action on a unit and waits for the resulting job to
-finish, turning the outcome into a short user-facing ActionResult. Like the
-runSystemctl it replaces, it deliberately never returns a Go error: every
-case (bad name, no bus, refused by polkit, job failed) is a result the
-caller renders inline, success or not.
+finish, turning the outcome into a short user-facing ActionResult. It
+deliberately never returns a Go error: every case (bad name, no bus, refused
+by polkit, job failed) is a result the caller renders inline, success or not.
 
 The "replace" mode is what systemctl itself uses: if a conflicting job is
 already queued for this unit, ours takes its place rather than failing.

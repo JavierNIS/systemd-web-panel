@@ -4,11 +4,9 @@ package main
 In this file figures all methods used as HandleFunc for the multiplexer
 server. To see auxiliary functions, see helper-handlers.go.
 
-Note there's no manual "if r.Method != ..." check in any of these anymore.
-Since Go 1.22, net/http.ServeMux matches on method AND path together (see
-the "GET " / "POST " prefixes in main.go). If a path matches a registered
-pattern but the method doesn't, ServeMux replies 405 automatically - the
-check used to be here is now redundant and has been removed.
+None of them checks r.Method. Since Go 1.22, net/http.ServeMux matches on
+method AND path together (see the "GET " / "POST " prefixes in main.go), and
+it replies 405 by itself when only the path matches.
 */
 
 import (

@@ -1,9 +1,5 @@
 package main
 
-// systemdService, which mapped `systemctl list-units --output=json`, is gone:
-// unit state now arrives as a typed dbus.UnitStatus, so there is no JSON to
-// unmarshal. See listServices in systemd.go.
-
 type Service struct {
 	Name   string
 	Load   string

@@ -4,8 +4,7 @@ package main
 End-to-end HTTP tests against the real handler tree from routes(), so the
 middleware order (CSRF -> auth -> handler) is exercised rather than assumed.
 
-These replace a pile of manual curl invocations. The behaviours asserted
-here are the ones that would silently turn the panel into an unauthenticated
+The behaviours asserted here are the ones that would silently turn the panel into an unauthenticated
 service-control endpoint if they regressed, which is exactly the class of
 mistake nobody notices by clicking around: the panel keeps working perfectly
 for a logged-in admin either way.

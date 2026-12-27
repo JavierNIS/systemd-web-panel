@@ -1,6 +1,6 @@
-// Filtra filas de tabla en el cliente sin llamadas al servidor.
-// El servidor ya mandó toda la tabla renderizada; esto solo esconde/muestra filas.
-// Reusable: busca por [data-filter-target] y filtra filas dentro de él.
+// Filters table rows in the browser, without asking the server again: the
+// whole table is already in the page, so this only hides and shows rows.
+// Each [data-filter-input] names the id of the <tbody> it filters.
 
 (function () {
   document.querySelectorAll("[data-filter-input]").forEach(function (input) {

@@ -2,7 +2,7 @@
    Variables
    ========================================================== */
 
-  /* Modo claro por defecto */
+  /* Light mode by default */
   :root {
     --bg: #f6f6f4;
     --bg-elevated: #ffffff;
@@ -19,8 +19,8 @@
     --led-inactive: #9a978f;
   }
 
-  /* Modo oscuro: se activa solo si el sistema operativo lo pide,
-     sin JS ni toggle, para mantenerlo simple. */
+  /* Dark mode: only follows the operating system setting. There is no
+     toggle and no JS, to keep it simple. */
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #17181a;
@@ -58,7 +58,7 @@
    Header
    ========================================================== */
 
-  /*Now headers have to center and will use flex always*/
+  /* Keeps the title centred */
   header {
     display: flex;
     justify-content: center;
@@ -199,7 +199,7 @@
     background: var(--bg);
   }
 
-  /* Puntito de estado tipo LED, reusado por servicios y contenedores */
+  /* LED-like status dot, shared by services and containers */
   .led {
     display: inline-block;
     width: 8px;
@@ -229,7 +229,6 @@
    Buttons
    ========================================================== */
 
-  /* Lista para cuando hagan falta acciones (start/stop/restart...) */
   .btn {
     display: inline-block;
     padding: 8px 16px;
