@@ -29,7 +29,8 @@ POLKIT_RULE="/etc/polkit-1/rules.d/50-pswp.rules"
 SYSUSERS_FILE="/etc/sysusers.d/pswp.conf"
 UNIT_FILE="/etc/systemd/system/pswp.service"
 
-LISTEN_ADDR="127.0.0.1:16767"
+DEFAULT_LISTEN_ADDR="127.0.0.1:16767"
+LISTEN_ADDR=""
 ALLOWED_UNITS=""
 UNIT_SCOPE=""
 WITH_DOCKER=0
@@ -61,14 +62,17 @@ polkit rule that is already there.
                                 the ${SERVICE_USER} user equivalent to root.
 
 Options:
-  --listen ADDR                 Address to bind. Default 127.0.0.1:16767,
+  --listen ADDR                 Address to bind. Default ${DEFAULT_LISTEN_ADDR},
                                 i.e. reachable only through a local reverse
                                 proxy. Use 0.0.0.0:16767 to expose directly.
+                                Only applies when the config is written, so
+                                not on a reinstall that keeps it.
   --with-docker                 Add the service user to the docker group so
                                 the Docker page works. See the warning this
                                 prints: the docker group is root-equivalent.
   --reset-password              Prompt for a new password even if a config
-                                file already exists.
+                                file already exists. This writes the whole
+                                config again, with default values.
   --skip-tests                  Do not run the test suite before installing.
                                 Only use this if you already know the suite
                                 passes on this checkout.
@@ -375,9 +379,27 @@ step "Configuring"
 
 install -d -m 0750 -o root -g "$SERVICE_USER" "$CONFIG_DIR"
 
+# config_value KEY prints the value of a string or boolean key of the config
+# file. The file is flat JSON, so this does not need a JSON parser.
+config_value() {
+	sed -nE "s/.*\"$1\"[[:space:]]*:[[:space:]]*\"?([^\",}]*)\"?.*/\1/p" "$CONFIG_FILE"
+}
+
 if [[ -f "$CONFIG_FILE" && $RESET_PASSWORD -eq 0 ]]; then
 	info "${CONFIG_FILE} already exists, keeping it (use --reset-password to change the password)"
+
+	# From here on the messages have to describe the address the service will
+	# really use, which is the one in the file and not the one in the flag.
+	requested_addr="$LISTEN_ADDR"
+	LISTEN_ADDR="$(config_value listen_addr)"
+	LISTEN_ADDR="${LISTEN_ADDR:-$DEFAULT_LISTEN_ADDR}"
+	if [[ -n "$requested_addr" && "$requested_addr" != "$LISTEN_ADDR" ]]; then
+		printf '  warning: --listen %s ignored, the config says %s. Edit %s to change it.\n' \
+			"$requested_addr" "$LISTEN_ADDR" "$CONFIG_FILE" >&2
+	fi
 else
+	LISTEN_ADDR="${LISTEN_ADDR:-$DEFAULT_LISTEN_ADDR}"
+
 	# Read with -s so the password is never echoed, and pipe it into the
 	# binary rather than passing it as an argument: an argument would be
 	# visible in ps output to every user on the box.
@@ -548,7 +570,10 @@ info "wrote ${UNIT_FILE}"
 
 step "Starting"
 
-systemctl enable --now pswp.service
+# restart rather than enable --now, which does nothing to a service that is
+# already running and would leave the old binary in place after a reinstall.
+systemctl enable pswp.service
+systemctl restart pswp.service
 sleep 1
 
 if systemctl is-active --quiet pswp.service; then
