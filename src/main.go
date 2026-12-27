@@ -63,8 +63,21 @@ func main() {
 		throttle:  newLoginThrottle(),
 	}
 
+	server := &http.Server{
+		Addr:    cfg.ListenAddr,
+		Handler: app.routes(),
+		// Without these a client that sends its request one byte at a time,
+		// or never finishes it, holds a connection open forever.
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		// Longer than jobTimeout, so a slow start or stop still gets to
+		// report its own timeout instead of a dropped connection.
+		WriteTimeout: jobTimeout + 10*time.Second,
+		IdleTimeout:  2 * time.Minute,
+	}
+
 	log.Printf("starting server on %s", cfg.ListenAddr)
-	if err := http.ListenAndServe(cfg.ListenAddr, app.routes()); err != nil {
+	if err := server.ListenAndServe(); err != nil {
 		log.Fatal(err)
 	}
 }
