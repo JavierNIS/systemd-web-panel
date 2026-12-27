@@ -5,8 +5,9 @@
 # What this does, and why it needs root exactly once:
 #
 #   1. Creates an unprivileged system user (pswp) for the daemon to run as.
-#   2. Installs a polkit rule granting that user - and only that user - the
-#      right to start/stop/reload units, optionally narrowed to a whitelist.
+#   2. Installs a polkit rule for that user, and only that user. With --units
+#      it can start, stop and reload the listed units. With --all-units it can
+#      manage every unit, which is equivalent to root: see the polkit section.
 #   3. Installs a sandboxed systemd unit so the panel starts at boot.
 #
 # The daemon itself never runs as root. Root is needed here because
@@ -15,7 +16,8 @@
 # requires it.
 #
 # Re-running is safe: an existing config (and therefore an existing password)
-# is preserved unless --reset-password is passed.
+# is preserved unless --reset-password is passed, and an existing polkit rule
+# is preserved unless --units or --all-units is passed.
 
 set -euo pipefail
 
@@ -29,6 +31,7 @@ UNIT_FILE="/etc/systemd/system/pswp.service"
 
 LISTEN_ADDR="127.0.0.1:16767"
 ALLOWED_UNITS=""
+UNIT_SCOPE=""
 WITH_DOCKER=0
 RESET_PASSWORD=0
 UNINSTALL=0
@@ -46,12 +49,18 @@ usage() {
 	# Unquoted heredoc: the text interpolates ${CONFIG_DIR} and friends, so
 	# --help always names the real paths rather than placeholders.
 	cat <<EOF
-Usage: sudo ./install.sh [options]
+Usage: sudo ./install.sh --units a.service,b.service [options]
+       sudo ./install.sh --all-units [options]
+
+A first install needs one of these two. A reinstall without them keeps the
+polkit rule that is already there.
+
+  --units a.service,b.service   Let the panel start, stop and reload these
+                                units and nothing else. They must exist.
+  --all-units                   Let the panel manage every unit. This makes
+                                the ${SERVICE_USER} user equivalent to root.
 
 Options:
-  --units a.service,b.service   Restrict the panel to these units only.
-                                Default: every unit (still only for the
-                                pswp user, never for anyone else).
   --listen ADDR                 Address to bind. Default 127.0.0.1:16767,
                                 i.e. reachable only through a local reverse
                                 proxy. Use 0.0.0.0:16767 to expose directly.
@@ -81,7 +90,13 @@ EOF
 
 while [[ $# -gt 0 ]]; do
 	case "$1" in
-		--units)          ALLOWED_UNITS="${2:-}"; shift 2 ;;
+		--units)
+			[[ -n "${2:-}" ]] || die "--units needs a comma-separated list of units"
+			[[ "$UNIT_SCOPE" != "all" ]] || die "--units and --all-units are mutually exclusive"
+			UNIT_SCOPE="list"; ALLOWED_UNITS="$2"; shift 2 ;;
+		--all-units)
+			[[ "$UNIT_SCOPE" != "list" ]] || die "--units and --all-units are mutually exclusive"
+			UNIT_SCOPE="all"; shift ;;
 		--listen)         LISTEN_ADDR="${2:-}"; shift 2 ;;
 		--with-docker)    WITH_DOCKER=1; shift ;;
 		--reset-password) RESET_PASSWORD=1; shift ;;
@@ -232,20 +247,33 @@ done
 command -v systemd-sysusers >/dev/null \
 	|| die "systemd-sysusers not found; needed to create the '${SERVICE_USER}' user"
 
-# Reject anything that is not a plain unit name before it reaches the polkit
-# rule. Those names are interpolated into a JavaScript source file, so a name
-# containing a quote or a brace could otherwise close the string literal and
-# rewrite the authorization logic itself.
-if [[ -n "$ALLOWED_UNITS" ]]; then
+case "$UNIT_SCOPE" in
+list)
 	IFS=',' read -ra _units <<<"$ALLOWED_UNITS"
 	for u in "${_units[@]}"; do
+		# Reject anything that is not a plain unit name before it reaches the
+		# polkit rule. Those names are interpolated into a JavaScript source
+		# file, so a name containing a quote or a brace could otherwise close
+		# the string literal and rewrite the authorization logic itself.
 		[[ "$u" =~ ^[a-zA-Z0-9:_.@-]+\.service$ ]] \
 			|| die "invalid unit name: '${u}' (expected something like nginx.service)"
+		# A unit that does not exist is a hole, not a harmless typo: systemd
+		# would let the service user define it as a transient unit, and
+		# transient units run as root.
+		systemctl cat -- "$u" &>/dev/null \
+			|| die "unit ${u} does not exist on this host"
 	done
 	info "restricting to ${#_units[@]} unit(s)"
-else
-	info "no --units given: the panel will be able to manage any unit"
-fi
+	;;
+all)
+	info "--all-units given: the panel will be able to manage any unit"
+	;;
+*)
+	[[ -f "$POLKIT_RULE" ]] \
+		|| die "choose what the panel can manage: --units a.service,b.service or --all-units"
+	info "keeping the existing polkit rule"
+	;;
+esac
 
 # ---------------------------------------------------------------------------
 # Build
@@ -316,7 +344,7 @@ if [[ $WITH_DOCKER -eq 1 ]]; then
 
   That group is effectively root: anyone who can talk to the Docker socket
   can start a container that bind-mounts / and write anywhere. The polkit
-  whitelist below still applies to systemd, but it is no longer the boundary
+  rule below still applies to systemd, but it is no longer the boundary
   it would otherwise be, because a compromise of the panel can reach root
   through Docker regardless.
 
@@ -386,34 +414,57 @@ step "Installing polkit rule"
 # whether the calling user may manage units; without this file the answer for
 # an unprivileged user is "only after typing an admin password", which is
 # exactly the interactive prompt a headless daemon cannot answer.
-{
-	echo "// Installed by the systemd web panel installer."
-	echo "// Grants ${SERVICE_USER} the right to manage units without a password."
-	echo "polkit.addRule(function(action, subject) {"
-	echo "    if (action.id !== \"org.freedesktop.systemd1.manage-units\") {"
-	echo "        return;"
-	echo "    }"
-	echo "    if (subject.user !== \"${SERVICE_USER}\") {"
-	echo "        return;"
-	echo "    }"
-
-	if [[ -n "$ALLOWED_UNITS" ]]; then
-		echo "    var allowed = ["
-		for u in "${_units[@]}"; do
-			echo "        \"${u}\","
-		done
-		echo "    ];"
-		echo "    if (allowed.indexOf(action.lookup(\"unit\")) === -1) {"
+#
+# The action covers more than starting and stopping services. It also covers
+# creating transient units (what systemd-run does), and those run as root
+# unless told otherwise. A list of existing units closes that door, because
+# systemd refuses to redefine a unit that already has a file. Filtering by verb
+# alone would not, since creating a transient unit is also reported as "start".
+if [[ -z "$UNIT_SCOPE" ]]; then
+	info "kept ${POLKIT_RULE}"
+else
+	{
+		echo "// Installed by the systemd web panel installer."
+		echo "// Grants ${SERVICE_USER} the right to manage units without a password."
+		echo "polkit.addRule(function(action, subject) {"
+		echo "    if (action.id !== \"org.freedesktop.systemd1.manage-units\") {"
 		echo "        return;"
 		echo "    }"
-	fi
+		echo "    if (subject.user !== \"${SERVICE_USER}\") {"
+		echo "        return;"
+		echo "    }"
 
-	echo "    return polkit.Result.YES;"
-	echo "});"
-} >"$POLKIT_RULE"
+		if [[ "$UNIT_SCOPE" == "list" ]]; then
+			echo "    var units = ["
+			for u in "${_units[@]}"; do
+				echo "        \"${u}\","
+			done
+			echo "    ];"
+			echo "    var verbs = [\"start\", \"stop\", \"reload\"];"
+			echo "    if (units.indexOf(action.lookup(\"unit\")) === -1 ||"
+			echo "        verbs.indexOf(action.lookup(\"verb\")) === -1) {"
+			echo "        return;"
+			echo "    }"
+		fi
 
-chmod 0644 "$POLKIT_RULE"
-info "wrote ${POLKIT_RULE}"
+		echo "    return polkit.Result.YES;"
+		echo "});"
+	} >"$POLKIT_RULE"
+
+	chmod 0644 "$POLKIT_RULE"
+	info "wrote ${POLKIT_RULE}"
+fi
+
+if [[ "$UNIT_SCOPE" == "all" ]]; then
+	cat >&2 <<EOF
+
+  WARNING: ${SERVICE_USER} can now manage every unit, including new ones.
+
+  That is effectively root: anyone who gets code execution inside the panel
+  can ask systemd to run a command as root. Use --units to avoid it.
+
+EOF
+fi
 
 # ---------------------------------------------------------------------------
 # systemd unit
@@ -424,7 +475,8 @@ step "Installing systemd unit"
 # The sandboxing below is not decoration. The panel is reachable over the
 # network and can stop services, so the assumption is that it will eventually
 # have a bug worth exploiting; these directives bound what an attacker who
-# gets code execution inside it can reach.
+# gets code execution inside it can reach. They do not cover what systemd does
+# on its behalf over D-Bus: that boundary is the polkit rule above.
 cat >"$UNIT_FILE" <<EOF
 [Unit]
 Description=systemd web panel

@@ -93,4 +93,6 @@ jobs:
           set -e
           ! ./install.sh --bogus-flag 2>/dev/null
           ! ./install.sh --purge 2>/dev/null
+          ! ./install.sh --units 2>/dev/null
+          ! ./install.sh --units a.service --all-units 2>/dev/null
           echo "invalid usage correctly rejected"
