@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# install.sh: install the portable server web panel as a system service.
+# install.sh: install the systemd web panel as a system service.
 #
 # What this does, and why it needs root exactly once:
 #
@@ -277,8 +277,8 @@ else
 		|| die "tests failed; refusing to install (override with --skip-tests)"
 fi
 
-# CGO_ENABLED=0 keeps the binary self-contained, which matters for a panel
-# that is meant to travel on an external disk between machines.
+# CGO_ENABLED=0 keeps the binary self-contained, with no dependency on the
+# libc of the host it runs on.
 ( cd "$REPO_ROOT" && CGO_ENABLED=0 go build -o "${REPO_ROOT}/pswp" ./src/ )
 info "built ${REPO_ROOT}/pswp"
 
@@ -299,8 +299,8 @@ step "Creating service user '${SERVICE_USER}'"
 install -d -m 0755 -o root -g root "$(dirname "$SYSUSERS_FILE")"
 
 cat >"$SYSUSERS_FILE" <<EOF
-# Created by the portable server web panel installer.
-u ${SERVICE_USER} - "Portable server web panel" ${INSTALL_DIR}
+# Created by the systemd web panel installer.
+u ${SERVICE_USER} - "systemd web panel" ${INSTALL_DIR}
 EOF
 systemd-sysusers "$SYSUSERS_FILE"
 info "user ${SERVICE_USER} present (uid $(id -u "$SERVICE_USER"))"
@@ -387,7 +387,7 @@ step "Installing polkit rule"
 # an unprivileged user is "only after typing an admin password", which is
 # exactly the interactive prompt a headless daemon cannot answer.
 {
-	echo "// Installed by the portable server web panel installer."
+	echo "// Installed by the systemd web panel installer."
 	echo "// Grants ${SERVICE_USER} the right to manage units without a password."
 	echo "polkit.addRule(function(action, subject) {"
 	echo "    if (action.id !== \"org.freedesktop.systemd1.manage-units\") {"
@@ -427,8 +427,8 @@ step "Installing systemd unit"
 # gets code execution inside it can reach.
 cat >"$UNIT_FILE" <<EOF
 [Unit]
-Description=Portable server web panel
-Documentation=https://github.com/JavierNIS/portable-server-web-panel
+Description=systemd web panel
+Documentation=https://github.com/JavierNIS/systemd-web-panel
 # The panel talks to systemd over the system bus, so there is no point
 # starting before it exists.
 After=network-online.target dbus.service

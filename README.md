@@ -1,2 +1,3 @@
-# portable-server-web-panel
-Repository for version control of the Go code used for the web panel used by the portable server
+# systemd-web-panel
+
+Web panel written in Go to manage systemd services from the browser. The command is called `pswp`.

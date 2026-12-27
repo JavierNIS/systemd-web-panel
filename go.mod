@@ -1,4 +1,4 @@
-module github.com/JavierNIS/portable-server-web-panel
+module github.com/JavierNIS/systemd-web-panel
 
 go 1.26.4
 
